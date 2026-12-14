@@ -1,0 +1,113 @@
+package ma.est.hotelservices.service;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import ma.est.hotelservices.modele.Chambre;
+import ma.est.hotelservices.modele.Demande;
+import ma.est.hotelservices.modele.Reservation;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class RechercheServiceTestIsole {
+
+    @Mock
+    private DisponibiliteService mockDispo;
+
+    private final RechercheService service = new RechercheService();
+
+
+@Test
+void seuleLaChambreSansConflitEstRetournee() {
+
+    Chambre ch101 = new Chambre("CH101", 2);
+    Chambre ch102 = new Chambre("CH102", 4);
+
+    Demande demande = new Demande(
+        LocalDate.of(2027, 6, 8),
+        LocalDate.of(2027, 6, 12),
+        2
+    );
+
+when(mockDispo.disponible(eq(ch101), eq(demande), anyList()))
+    .thenReturn(false);
+
+when(mockDispo.disponible(eq(ch102), eq(demande), anyList()))
+    .thenReturn(true);
+
+List<Chambre> resultat = service.rechercher(
+    List.of(ch101, ch102),
+    demande,
+    List.of(),
+    mockDispo
+);
+
+assertEquals(1, resultat.size());
+assertEquals("CH102", resultat.get(0).getNumero());
+}
+@Test
+void aucuneChambreDisponibleRetourneListeVide() {
+
+    Chambre ch101 = new Chambre("CH101", 2);
+    Chambre ch102 = new Chambre("CH102", 2);
+    Chambre ch103 = new Chambre("CH103", 2);
+
+    Demande demande = new Demande(
+        LocalDate.of(2027, 6, 8),
+        LocalDate.of(2027, 6, 12),
+        2
+    );
+
+    when(mockDispo.disponible(eq(ch101), eq(demande), anyList()))
+        .thenReturn(false);
+    when(mockDispo.disponible(eq(ch102), eq(demande), anyList()))
+        .thenReturn(false);
+    when(mockDispo.disponible(eq(ch103), eq(demande), anyList()))
+        .thenReturn(false);
+
+    List<Chambre> resultat = service.rechercher(
+        List.of(ch101, ch102, ch103),
+        demande,
+        List.of(),
+        mockDispo
+    );
+
+    assertEquals(0, resultat.size());
+    verify(mockDispo, times(3))
+        .disponible(any(Chambre.class), eq(demande), anyList());
+}
+
+@Test
+void demandeInvalide_neSollicitePasDisponibiliteService() {
+
+    Chambre ch101 = new Chambre("CH101", 2);
+
+    Demande demandeInvalide = new Demande(
+        LocalDate.of(2027, 6, 12),
+        LocalDate.of(2027, 6, 8),
+        2
+    );
+
+    List<Chambre> resultat = service.rechercher(
+        List.of(ch101),
+        demandeInvalide,
+        List.of(),
+        mockDispo
+    );
+
+    assertEquals(0, resultat.size());
+    verifyNoInteractions(mockDispo);
+}
+
+}
